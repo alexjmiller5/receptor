@@ -15,6 +15,11 @@ jobs:
           xcode-version: latest-stable
       - name: Install build tools
         run: brew install just xcodegen
+      - uses: astral-sh/setup-uv@v5
+      - run: uv sync --locked
+      - run: uv run pytest -q
+      - run: uv run ruff check src tests
+      - run: uv run ruff format --check src tests
       - run: python3 -B scripts/ota_install_test.py
       - run: python3 scripts/test-ci-simulator.py
       - name: Select an installed iPhone simulator

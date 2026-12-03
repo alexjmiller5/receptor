@@ -4,7 +4,7 @@ This file provides guidance to coding agents when working with code in this repo
 
 ## Overview
 
-Receptor is a multi-platform SwiftUI app (iOS/macOS) that captures thoughts and syncs them to the Synapse backend. It uses an offline-first architecture where thoughts are persisted locally in SwiftData and synced reliably via a background wake mechanism.
+Receptor is a multi-platform SwiftUI app (iOS/macOS) that captures thoughts and syncs them to its enrolled capture service. It uses an offline-first architecture where thoughts are persisted locally in SwiftData and synced reliably via a background wake mechanism.
 
 Every capture surface is native - there are no Shortcuts in the loop:
 
@@ -22,7 +22,25 @@ the upload outcome inline. All three use `ExtensionInput.finish` for persistence
 upload, failure notifications and completion. Never add a success-only extension
 view: iOS presents it as a full-height sheet covering the source page.
 
-See the Synapse repo's `../synapse/AGENTS.md` for comprehensive documentation including architecture and the sync model.
+## Apple Notes client
+
+`src/notes_intake` owns the standard-library native `notes-intake` client and
+`nix/notes-intake.nix` exports `darwinModules.notes-intake`, configured through
+`services.receptor-notes-intake`. Its own revision journal, excluded IDs, #keep,
+quiet period, full source snapshots and explicit filing/normal cleanup safeguards
+remain local. The stable `synapse-notes-intake` storage and Keychain identifiers
+are persistent protocol identifiers, not credentials supplied by another app.
+Each capture/filing caller independently enrolls with the chosen service.
+
+`enroll` and `operator-enroll` accept hidden enrollment links or bounded
+`--json-stdin` URL/token input inside the native caller context. Secrets never
+enter process argv. Endpoint/enrollment changes preserve the existing inbox,
+exclusions, journal and cleanup preference under the same journal lock; changing
+inbox configuration explicitly pauses cleanup. `docs/notes-intake.md` owns user
+operations. `uv run pytest` tests native-reader doubles, local HTTP and cleanup
+boundaries; no test reads user Notes. An explicit User-Agent preserves proxied
+HTTP compatibility. No native or synthetic test authorizes cleanup activation.
+
 
 ## One repo, two pipelines
 

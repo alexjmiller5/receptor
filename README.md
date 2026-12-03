@@ -122,3 +122,16 @@ packaging commit when selecting the new Nix release. Never substitute a locally
 built app for the signed archive or disable fixup protection.
 
 `just ota` adds the verified IPA to the machine’s shared page at `https://<tailnet name>/install/` and returns immediately. Every app is listed together; a newer build replaces its app’s entry and entries expire after 48 hours. Open the page in Safari on the phone with Tailscale connected and tap Install.
+
+
+## Apple Notes intake
+
+The flake also exports `packages.<system>.notes-intake` and
+`darwinModules.notes-intake`. Configure `services.receptor-notes-intake` on one
+Mac and enroll its own capture and separate filing credentials using the native
+CLI. See [Apple Notes intake](docs/notes-intake.md) for inbox selection, protected
+sources, supported enrollment, immutable filing and optional cleanup. Its local
+journal is user state and must be retained across package updates.
+
+Run `uv sync --locked && uv run pytest` for the native Notes client suite;
+`uv run ruff check src tests` and `uv run ruff format --check src tests` check it.

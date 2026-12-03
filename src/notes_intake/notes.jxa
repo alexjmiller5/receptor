@@ -1,0 +1,66 @@
+// Exclude protected IDs before content access; deletion requires an exact fresh snapshot.
+function run(args) {
+    const app = Application('Notes');
+    const policy = JSON.parse(args[1] || '{}');
+    if (!['folders', 'read', 'delete', 'presence'].includes(args[0])) throw Error('Unsupported action');
+    if (args[0] === 'delete' && (!policy.note_id || !policy.expected ||
+        policy.expected.id !== policy.note_id)) throw Error('Exact deletion identity required');
+    const folders = app.folders();
+    if (args[0] === 'folders') {
+        return JSON.stringify(folders.map(f => ({id: f.id(), name: f.name(), shared: f.shared()})));
+    }
+    const folder = folders.find(f => f.id() === policy.inbox_id);
+    if (!folder || folder.shared() !== false) throw Error('Selected inbox unavailable or shared');
+    if (args[0] === 'presence') {
+        if (!policy.note_id) throw Error('Exact note identity required');
+        return JSON.stringify({note_id: policy.note_id, present: folder.notes.id().includes(policy.note_id)});
+    }
+    const result = {notes: [], held: 0};
+    const excluded = new Set(policy.exclude_ids);
+    const titleKept = title => /(^|[^\w#])#keep(?![\w-])/i.test(title);
+    let deletionAttempted = false;
+    for (const note of folder.notes()) {
+        try {
+            const id = note.id();
+            if (policy.note_id && id !== policy.note_id) continue;
+            if (excluded.has(id)) { result.held++; continue; }
+            const before = note.modificationDate().toISOString();
+            if (note.passwordProtected() !== false || note.shared() !== false ||
+                Date.now() - Date.parse(before) < policy.quiet_seconds * 1000 ||
+                note.attachments.id().length !== 0 || titleKept(note.name())) {
+                result.held++; continue;
+            }
+            const plaintext = note.plaintext();
+            if (plaintext.split(/\r?\n/).some(line => line.trim().toLowerCase() === '#keep')) {
+                result.held++; continue;
+            }
+            const value = {id, folder_id: policy.inbox_id, title: note.name(), plaintext,
+                html: note.body(), created_at: note.creationDate().toISOString(),
+                modified_at: before, locked: false, shared: false, attachments: []};
+            // Check membership and every safety flag again after the content read.
+            if (note.modificationDate().toISOString() !== before ||
+                note.passwordProtected() !== false || note.shared() !== false ||
+                note.attachments.id().length !== 0 || folder.shared() !== false ||
+                !folder.notes.id().includes(id) || titleKept(value.title)) {
+                result.held++; continue;
+            }
+            if (args[0] === 'delete') {
+                const same = Object.keys(value).every(key =>
+                    JSON.stringify(value[key]) === JSON.stringify(policy.expected[key]));
+                if (!same) return JSON.stringify({state: 'held', note_id: id});
+                deletionAttempted = true;
+                // A folder-scoped delete can remove only a scripting relationship in memory.
+                // Delete the global note by identity so Notes persists its trash operation.
+                app.delete(app.notes.byId(id));
+                if (folder.notes.id().includes(id)) throw Error('Deletion was not confirmed');
+                return JSON.stringify({state: 'deleted', note_id: id});
+            }
+            result.notes.push(value);
+        } catch (error) {
+            if (deletionAttempted) throw error;
+            result.held++;
+        }
+    }
+    if (args[0] === 'delete') return JSON.stringify({state: 'held', note_id: policy.note_id});
+    return JSON.stringify(result);
+}
