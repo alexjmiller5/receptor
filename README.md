@@ -123,6 +123,11 @@ built app for the signed archive or disable fixup protection.
 
 `just ota` adds the verified IPA to the machine’s shared page at `https://<tailnet name>/install/` and returns immediately. Every app is listed together; a newer build replaces its app’s entry and entries expire after 48 hours. Open the page in Safari on the phone with Tailscale connected and tap Install.
 
+On a host with the managed `ota-install` publisher, use
+`just ota-retain <signing-expiry> [ipa]` for an explicitly approved, verified
+IPA. Supply the earliest verified certificate or provisioning-profile expiry
+across the app and all three extensions, in ISO 8601 with a timezone.
+
 
 ## Apple Notes intake
 

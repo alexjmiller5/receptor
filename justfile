@@ -84,6 +84,10 @@ deploy: gen
 ota:
     python3 scripts/ota-install.py "build/{{app}}.ipa"
 
+# Retain an approved, verified IPA through its verified signing expiry.
+ota-retain signing_expiry ipa="build/Receptor.ipa":
+    ota-install --retain-until {{quote(signing_expiry)}} {{quote(ipa)}}
+
 # Pull signing material from the 1P `Apple Signing` vault into the login
 # keychain + profile dirs. 1P is the only durable home for certs — the local
 # keychain is a disposable cache; run signing-cleanup when done building.

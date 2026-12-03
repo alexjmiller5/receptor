@@ -1,7 +1,9 @@
 import contextlib
 import importlib.util
 import io
+import os
 import plistlib
+import subprocess
 import tempfile
 import threading
 import unittest
@@ -35,6 +37,19 @@ class ShelfTests(unittest.TestCase):
         self.tmp = Path(self.directory.name)
         self.www = self.tmp / 'www'
         self.base = 'https://host.example.ts.net/install'
+
+    def test_retained_recipe_passes_the_verified_expiry_and_ipa_to_the_managed_publisher(self):
+        ipa = make_ipa(self.tmp / 'Receptor build.ipa')
+        publisher = self.tmp / 'ota-install'
+        publisher.write_text('#!/bin/sh\nprintf "%s\\n" "$@"\n')
+        publisher.chmod(0o700)
+        expiry = '2031-02-13T23:38:11Z'
+        result = subprocess.run(
+            ['just', 'ota-retain', expiry, str(ipa)],
+            cwd=Path(__file__).resolve().parents[1], check=True, capture_output=True, text=True,
+            env={**os.environ, 'PATH': f"{self.tmp}:{os.environ['PATH']}"},
+        )
+        self.assertEqual(result.stdout.splitlines(), ['--retain-until', expiry, str(ipa)])
 
     def add(self, now=1000.0, **kw):
         ipa = make_ipa(self.tmp / f"{kw.get('bundle', 'x')}-{kw.get('version', '1')}.ipa", **kw)

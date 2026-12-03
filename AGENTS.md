@@ -76,6 +76,7 @@ The `.xcodeproj` is GENERATED from `project.yml` by XcodeGen (`just gen`) and co
 | `just build` | iOS DEBUG build + cable install (7-day signing, readable logs) |
 | `just deploy` | iOS STABLE build into `build/Receptor.ipa` + install over the local network; phone unreachable = ask the owner: `just ota` or cable |
 | `just ota` | Add `build/Receptor.ipa` to the shared tailnet install page at `https://<tailnet name>/install/`; returns immediately, entry expires after 48 hours |
+| `just ota-retain <signing-expiry> [ipa]` | Use the installed managed publisher to list an approved and verified IPA through the earliest certificate or provisioning-profile expiry across all four bundles |
 | `just signing-setup` | Pull the Apple Distribution cert + the four Ad Hoc profiles from 1Password into the keychain / profile dirs |
 | `just signing-cleanup` | Remove them again (keychain is only a cache) |
 | `just logs` | Collect + filter 5m of device logs into `logs/` (DEBUG install only) |
