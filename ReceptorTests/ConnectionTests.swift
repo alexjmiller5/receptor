@@ -30,9 +30,9 @@ struct EnrollLinkTests {
 }
 
 struct HTTPOutcomeTests {
-    @Test(arguments: [(200, ThoughtStatus.sent), (202, .sent), (401, .failed), (403, .failed),
+    @Test(arguments: [(200, ThoughtStatus.failed), (202, .failed), (401, .failed), (403, .failed),
                       (422, .rejected), (404, .rejected), (500, .failed), (503, .failed)])
-    func classifiesTheReply(code: Int, expected: ThoughtStatus) {
+    func missingReceiptNeverMarksThoughtSent(code: Int, expected: ThoughtStatus) {
         #expect(ThoughtStatus.after(httpStatus: code) == expected)
     }
 }
