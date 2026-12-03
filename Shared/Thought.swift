@@ -15,14 +15,28 @@ extension ThoughtStatus {
     /// The outcome of one HTTP reply. 401/403 refuse this DEVICE's credential,
     /// not the thought, so it stays retryable for after re-enrollment; any other
     /// 4xx refuses the payload itself and is never retried.
-    static func after(httpStatus code: Int) -> ThoughtStatus {
+    static func after(httpStatus code: Int, data: Data? = nil, captureID: UUID? = nil) -> ThoughtStatus {
         switch code {
-        case 200...299: .sent
-        case 401, 403: .failed
-        case 400...499: .rejected
-        default: .failed
+        case 200...299:
+            guard let captureID, let data, data.count <= 65536,
+                  let receipt = try? JSONDecoder().decode(CaptureAcceptance.self, from: data),
+                  receipt.capture_id == captureID.uuidString.lowercased(),
+                  receipt.status == "accepted",
+                  !receipt.call_id.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else {
+                return .failed
+            }
+            return .sent
+        case 401, 403: return .failed
+        case 400...499: return .rejected
+        default: return .failed
         }
     }
+}
+
+private struct CaptureAcceptance: Decodable {
+    let capture_id: String
+    let status: String
+    let call_id: String
 }
 
 enum SyncTrigger: String, Codable {

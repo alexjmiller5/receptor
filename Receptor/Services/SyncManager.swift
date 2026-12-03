@@ -117,12 +117,14 @@ final class SyncManager: ObservableObject {
             return false
         }
 
-        let context = container.mainContext
+        // Isolate a failed insertion from the UI's pending changes and later saves.
+        let context = ModelContext(container)
+        context.autosaveEnabled = false
         let thought = Thought(text: text, source: source)
         context.insert(thought)
         guard saveContextWithErrorHandling(context) else {
             // A later save must not persist a capture the caller was told failed.
-            context.delete(thought)
+            context.rollback()
             return false
         }
 
@@ -246,7 +248,7 @@ final class SyncManager: ObservableObject {
     }
 
     /// Called by delegate when a single upload task completes.
-    func handleUploadCompleted(thoughtId: UUID, statusCode: Int, error: Error?) {
+    func handleUploadCompleted(thoughtId: UUID, statusCode: Int, data: Data?, error: Error?) {
         let thoughtIdShort = String(thoughtId.uuidString.prefix(8))
         os_log("[UPLOAD] handleUploadCompleted() id=%{public}@ code=%d error=%{public}@ | %{public}@", log: uploadLog, type: .default, thoughtIdShort, statusCode, error?.localizedDescription ?? "none", processTag())
         DebugFileLog.write("[UPLOAD] handleUploadCompleted id=\(thoughtIdShort) code=\(statusCode) error=\(error?.localizedDescription ?? "none")")
@@ -266,7 +268,8 @@ final class SyncManager: ObservableObject {
         // Clear the lock regardless of outcome
         thought.lockedUntil = nil
 
-        if error == nil && (200...299).contains(statusCode) {
+        let status = error == nil ? ThoughtStatus.after(httpStatus: statusCode, data: data, captureID: thoughtId) : .failed
+        if status == .sent {
             // Success — sentVia already set at enqueue time with the original trigger
             thought.status = .sent
             thought.sentAt = Date()
@@ -275,9 +278,9 @@ final class SyncManager: ObservableObject {
             addLogEntry("UPLOAD-SUCCESS id=\(thoughtIdShort) code=\(statusCode)", trigger: .backgroundWake)
         } else {
             // Failure — a payload-level 4xx is never auto-retried (ThoughtStatus.after)
-            thought.status = error == nil ? .after(httpStatus: statusCode) : .failed
+            thought.status = status
             thought.retryCount += 1
-            thought.lastError = error?.localizedDescription ?? "HTTP \(statusCode)"
+            thought.lastError = error?.localizedDescription ?? ((200...299).contains(statusCode) ? "Capture acceptance unconfirmed; retry keeps the original ID" : "HTTP \(statusCode)")
             os_log("[UPLOAD] FAILED id=%{public}@ status=%{public}@ error=%{public}@", log: uploadLog, type: .error, thoughtIdShort, thought.status.rawValue, thought.lastError ?? "unknown")
             addLogEntry("UPLOAD-FAILED id=\(thoughtIdShort) status=\(thought.status.rawValue) error=\(thought.lastError ?? "unknown")", trigger: .backgroundWake)
             if thought.status == .rejected { notifyRejected(thought, code: statusCode) }
@@ -565,14 +568,15 @@ final class SyncManager: ObservableObject {
         saveContextWithErrorHandling(modelContainer?.mainContext, thoughtId: thoughtIdShort)
 
         do {
-            let (_, response) = try await URLSession.shared.data(for: request)
-            guard let httpResponse = response as? HTTPURLResponse,
-                  (200...299).contains(httpResponse.statusCode) else {
+            let (data, response) = try await URLSession.shared.data(for: request)
+            let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
+            let status = ThoughtStatus.after(httpStatus: statusCode, data: data, captureID: thought.id)
+            guard let httpResponse = response as? HTTPURLResponse, status == .sent else {
                 let statusCode = (response as? HTTPURLResponse)?.statusCode ?? 0
                 // 4xx = the server definitively refused this payload; retrying can never succeed
-                thought.status = .after(httpStatus: statusCode)
+                thought.status = status
                 thought.retryCount += 1
-                thought.lastError = "Server error: \(statusCode)"
+                thought.lastError = (200...299).contains(statusCode) ? "Capture acceptance unconfirmed; retry keeps the original ID" : "Server error: \(statusCode)"
                 os_log("[HTTP] FAIL id=%{public}@ code=%d status=%{public}@", log: httpLog, type: .error, thoughtIdShort, statusCode, thought.status.rawValue)
                 addLogEntry("HTTP-FAIL id=\(thoughtIdShort) code=\(statusCode) status=\(thought.status.rawValue)", trigger: trigger)
                 saveContextWithErrorHandling(modelContainer?.mainContext, thoughtId: thoughtIdShort)
@@ -864,10 +868,21 @@ final class SyncManager: ObservableObject {
 /// Handles completion of background upload tasks. Must be a separate non-MainActor class
 /// because URLSessionDelegate callbacks are called on the delegate queue.
 final class BackgroundSessionDelegate: NSObject, URLSessionDataDelegate {
+    // URLSession delivers callbacks on its serial delegate queue. Keep at most
+    // one byte beyond the validation bound so an oversized response stays invalid.
+    private var responseBodies: [Int: Data] = [:]
+
+    func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        var body = responseBodies[dataTask.taskIdentifier] ?? Data()
+        body.append(data.prefix(max(0, 65537 - body.count)))
+        responseBodies[dataTask.taskIdentifier] = body
+    }
+
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         let sessionId = session.configuration.identifier ?? "unknown"
         let statusCode = (task.response as? HTTPURLResponse)?.statusCode ?? 0
         let thoughtIdString = task.taskDescription ?? "unknown"
+        let responseData = responseBodies.removeValue(forKey: task.taskIdentifier)
 
         if let error = error {
             os_log("[DELEGATE] didCompleteWithError — session=%{public}@ taskId=%d thoughtId=%{public}@ code=%d error=%{public}@ | %{public}@", log: delegateLog, type: .error, sessionId, task.taskIdentifier, thoughtIdString, statusCode, error.localizedDescription, processTag())
@@ -880,7 +895,7 @@ final class BackgroundSessionDelegate: NSObject, URLSessionDataDelegate {
         // Extract thought UUID from task description and notify SyncManager
         if let uuidString = task.taskDescription, let thoughtId = UUID(uuidString: uuidString) {
             Task { @MainActor in
-                SyncManager.shared.handleUploadCompleted(thoughtId: thoughtId, statusCode: statusCode, error: error)
+                SyncManager.shared.handleUploadCompleted(thoughtId: thoughtId, statusCode: statusCode, data: responseData, error: error)
             }
         }
         #endif

@@ -42,9 +42,9 @@ enum ShareCapture {
             request.httpBody = body
             request.setValue("application/json", forHTTPHeaderField: "Content-Type")
             request.setValue("Bearer \(token)", forHTTPHeaderField: "Authorization")
-            if let (_, response) = try? await URLSession.shared.data(for: request),
+            if let (data, response) = try? await URLSession.shared.data(for: request),
                let http = response as? HTTPURLResponse {
-                switch ThoughtStatus.after(httpStatus: http.statusCode) {
+                switch ThoughtStatus.after(httpStatus: http.statusCode, data: data, captureID: thought.id) {
                 case .sent:
                     thought.status = .sent
                     thought.sentAt = Date()

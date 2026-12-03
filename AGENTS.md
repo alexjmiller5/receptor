@@ -106,6 +106,7 @@ A device talks to its capture service (Synapse's `synapse-capture` endpoint) wit
 - **Enrollment link**: the https page the service prints opens `receptor://enroll?url=<capture URL>&token=<token>`; `DeepLink.enroll` validates both (`Configuration.validIntakerURL` / `validToken`), `Configuration.enroll` stores them and `SyncManager.connectionChanged()` flushes everything queued while unconnected. Settings is read-only: "Connected to <host>" with Disconnect (`Configuration.disconnect`), or "Not connected" - the URL and token are never typed in, an enrollment link is the only way to connect.
 - **Storage**: the URL in the App Group defaults, the token in the Keychain (`Shared/TokenStore.swift`); on iOS the item uses the App Group as its access group so the share extensions read it, on macOS the login keychain. Launch purges the Modal proxy credentials older builds kept in defaults (`Configuration.purgeLegacyCredentials`).
 - **Capture identity**: every upload includes `capture_id`, the persisted Thought UUID in lowercase canonical form. Foreground sync, background uploads, share extensions and retries use the same `uploadPayload`; never generate a request UUID at send time. Two separately saved thoughts retain distinct identities even when their text matches.
+- **Acceptance receipt**: all upload paths require a bounded JSON reply with `status: accepted`, the exact lowercase persisted `capture_id` and a nonblank `call_id`. A generic 2xx, mismatched identity, malformed/oversized body or lost callback remains retryable with the same thought UUID; it never marks a thought sent. Background delegates retain at most 65,537 response bytes, and validation rejects bodies over 65,536 bytes.
 - **Refused credential**: 401/403 leaves the thought `.failed` (retried after re-enrollment) and posts one "access was refused" notification; any other 4xx is a payload rejection and is never retried (`ThoughtStatus.after(httpStatus:)`).
 - **Friend-ready**: onboarding someone = `just clients issue "<their device>"` + send the link + an install (Mac: `brew install --cask alexjmiller5/tap/receptor`; iOS: an Ad Hoc build needs their UDID registered - TestFlight would remove that step). Revoking one device touches no other.
 
@@ -163,7 +164,7 @@ Settings explains these failure alerts and warns when banners are unavailable.
 
 ## Sync Flow
 
-1. User input → `queueThought()` saves to SwiftData immediately
+1. User input → `queueThought()` saves in an isolated SwiftData context; a failed insertion rolls back without touching UI drafts or leaking into a later save
 2. `requestFlush()` fires a background URLSession ping to `captive.apple.com`
 3. When OS wakes the app, `handleBackgroundWakeCompleted()` triggers actual FIFO flush
 4. Each thought: lock → `receptThought()` HTTP POST → unlock

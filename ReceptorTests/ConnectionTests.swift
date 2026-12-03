@@ -37,6 +37,32 @@ struct HTTPOutcomeTests {
     }
 }
 
+
+struct CaptureReceiptTests {
+    private let id = UUID(uuidString: "05604683-91b9-4f7f-b814-47e64721e203")!
+
+    @Test func matchingAcceptedReceiptMarksSent() {
+        let data = Data(#"{"capture_id":"05604683-91b9-4f7f-b814-47e64721e203","status":"accepted","call_id":"call-test"}"#.utf8)
+        #expect(ThoughtStatus.after(httpStatus: 202, data: data, captureID: id) == .sent)
+    }
+
+    @Test(arguments: [
+        "{}", "[]", "<html>OK</html>",
+        #"{"capture_id":"9c403339-a9cb-46e7-8f91-e56940e06834","status":"accepted","call_id":"call-test"}"#,
+        #"{"capture_id":"05604683-91b9-4f7f-b814-47e64721e203","status":"saved","call_id":"call-test"}"#,
+        #"{"capture_id":"05604683-91b9-4f7f-b814-47e64721e203","status":"accepted"}"#,
+        #"{"capture_id":"05604683-91b9-4f7f-b814-47e64721e203","status":"accepted","call_id":" "}"#
+    ])
+    func uncertainReplyRetainsTheThought(body: String) {
+        #expect(ThoughtStatus.after(httpStatus: 200, data: Data(body.utf8), captureID: id) == .failed)
+    }
+
+    @Test func oversizeResponseCannotMarkSent() {
+        let body = "{\"capture_id\":\"05604683-91b9-4f7f-b814-47e64721e203\",\"status\":\"accepted\",\"call_id\":\"" + String(repeating: "a", count: 65536) + "\"}"
+        #expect(ThoughtStatus.after(httpStatus: 200, data: Data(body.utf8), captureID: id) == .failed)
+    }
+}
+
 struct TokenStoreTests {
     @Test func savesReplacesAndDeletes() {
         let store = TokenStore(service: "com.alexmiller.receptor.tests.\(UUID().uuidString)")
