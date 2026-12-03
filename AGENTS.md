@@ -52,7 +52,7 @@ The `.xcodeproj` is GENERATED from `project.yml` by XcodeGen (`just gen`) and co
 |---|---|
 | `just gen` | Regenerate `Receptor.xcodeproj` from `project.yml` (every other verb runs it first) |
 | `just dev` | Open Xcode |
-| `just test` | Unit tests (`ReceptorTests`) on a simulator (`IOS_SIMULATOR` picks the device, default iPhone 17) |
+| `just test` | Unit tests (`ReceptorTests`) on a simulator (`IOS_TEST_DESTINATION` selects an exact destination; `IOS_SIMULATOR` selects a name, default iPhone 17) |
 | `just check` | Unsigned iOS-simulator + macOS builds - the CI gate (`check.yml`) |
 | `just sim-share "<action>"` | Run a share-sheet action on a simulator against a fake backend; leaves step screenshots and every distinct frame. **Look at them before any phone install that touches a share action** |
 | `just build` | iOS DEBUG build + cable install (7-day signing, readable logs) |
@@ -65,7 +65,7 @@ The `.xcodeproj` is GENERATED from `project.yml` by XcodeGen (`just gen`) and co
 
 `just build`, `just deploy` and `just logs` require `IOS_DEVICE_ID` (the target device's identifier, `xcrun devicectl list devices`); there is no default.
 
-`just test` runs `ReceptorTests` (Swift Testing, pure `Shared/` logic) on an iOS simulator. The simulator build is ad-hoc signed (`CODE_SIGN_IDENTITY=-`): an unsigned build has no App Group entitlement and the app crashes at launch on the nil container.
+CI selects an installed supported iPhone by UUID from `simctl`, so runner images need no particular model name. `just test` runs `ReceptorTests` (Swift Testing, pure `Shared/` logic) on an iOS simulator. The simulator build is ad-hoc signed (`CODE_SIGN_IDENTITY=-`): an unsigned build has no App Group entitlement and the app crashes at launch on the nil container.
 
 > **Shortcuts-actions gotcha:** every launched build (DerivedData, `build/`)
 > registers with LaunchServices under `com.alexmiller.receptor`. Deleting those

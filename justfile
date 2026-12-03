@@ -26,7 +26,7 @@ dev: gen
 # unit tests (ReceptorTests) on an iOS simulator
 test: gen
     xcodebuild -project {{app}}.xcodeproj -scheme {{app}} \
-      -destination "platform=iOS Simulator,name=${IOS_SIMULATOR:-iPhone 17}" \
+      -destination "${IOS_TEST_DESTINATION:-platform=iOS Simulator,name=${IOS_SIMULATOR:-iPhone 17}}" \
       -only-testing:ReceptorTests CODE_SIGN_IDENTITY=- CODE_SIGNING_ALLOWED=YES test 2>&1 | \
       grep -E "(Test|Suite).*(passed|failed)|error:|\*\* TEST" ; exit ${PIPESTATUS[0]}
 
