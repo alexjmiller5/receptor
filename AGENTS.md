@@ -148,7 +148,10 @@ It builds a disposable app identity and URL scheme with temporary storage, then
 checks cold compose/cancel, a silent send to a local fake service, explicit open,
 menu-bar toggle/reopen, Command-Q and cold explicit open through Accessibility.
 The Mac must be unlocked. It never uses the installed app or sends a production
-capture.
+capture. Use `--invalid-receipt` for the real-app regression where HTTP 200
+without an exact acceptance receipt stays retryable; lifecycle-triggered retries
+must preserve the full payload and original UUID. The default mode returns a
+matching fixture receipt and verifies successful sync.
 
 ## Capture feedback
 

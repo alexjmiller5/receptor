@@ -1,7 +1,7 @@
 import Foundation
 import SwiftData
 import Network
-import os.log
+import os
 #if os(iOS)
 import BackgroundTasks
 #endif
@@ -868,21 +868,23 @@ final class SyncManager: ObservableObject {
 /// Handles completion of background upload tasks. Must be a separate non-MainActor class
 /// because URLSessionDelegate callbacks are called on the delegate queue.
 final class BackgroundSessionDelegate: NSObject, URLSessionDataDelegate {
-    // URLSession delivers callbacks on its serial delegate queue. Keep at most
-    // one byte beyond the validation bound so an oversized response stays invalid.
-    private var responseBodies: [Int: Data] = [:]
+    // Keep one byte beyond the validation bound so oversized replies stay invalid.
+    // The lock also makes the delegate's stored state Sendable.
+    private let responseBodies = OSAllocatedUnfairLock(initialState: [Int: Data]())
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
-        var body = responseBodies[dataTask.taskIdentifier] ?? Data()
-        body.append(data.prefix(max(0, 65537 - body.count)))
-        responseBodies[dataTask.taskIdentifier] = body
+        responseBodies.withLock { bodies in
+            var body = bodies[dataTask.taskIdentifier] ?? Data()
+            body.append(data.prefix(max(0, 65537 - body.count)))
+            bodies[dataTask.taskIdentifier] = body
+        }
     }
 
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         let sessionId = session.configuration.identifier ?? "unknown"
         let statusCode = (task.response as? HTTPURLResponse)?.statusCode ?? 0
         let thoughtIdString = task.taskDescription ?? "unknown"
-        let responseData = responseBodies.removeValue(forKey: task.taskIdentifier)
+        let responseData = responseBodies.withLock { $0.removeValue(forKey: task.taskIdentifier) }
 
         if let error = error {
             os_log("[DELEGATE] didCompleteWithError — session=%{public}@ taskId=%d thoughtId=%{public}@ code=%d error=%{public}@ | %{public}@", log: delegateLog, type: .error, sessionId, task.taskIdentifier, thoughtIdString, statusCode, error.localizedDescription, processTag())

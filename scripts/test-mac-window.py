@@ -5,6 +5,7 @@ import os
 import plistlib
 import shutil
 import subprocess
+import sys
 import tempfile
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
@@ -12,6 +13,7 @@ from pathlib import Path
 from threading import Thread
 
 received = []
+invalid_receipt = "--invalid-receipt" in sys.argv[1:]
 
 
 class CaptureService(BaseHTTPRequestHandler):
@@ -20,7 +22,10 @@ class CaptureService(BaseHTTPRequestHandler):
         received.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
         self.send_response(200)
         self.end_headers()
-        self.wfile.write(b"{}")
+        response = {} if invalid_receipt else {
+            "capture_id": received[-1]["capture_id"], "status": "accepted", "call_id": "fixture-call"
+        }
+        self.wfile.write(json.dumps(response).encode())
 
     def log_message(self, *args):
         pass
@@ -84,13 +89,22 @@ with tempfile.TemporaryDirectory(prefix="receptor-window-test-") as directory:
                         "CODE_SIGNING_ALLOWED=NO", "build"], check=True)
         subprocess.run(["osascript", str(repo / "scripts/test-mac-window.applescript"),
                         str(app), identity, str(store), f"http://127.0.0.1:{server.server_port}"], check=True)
-        assert len(received) == 1, f"Expected one capture, received {received}"
+        assert received, "Capture never reached the fake service"
+        if invalid_receipt:
+            assert all(item == received[0] for item in received), "Retry changed the original payload/UUID"
+        else:
+            assert len(received) == 1, f"Expected one capture, received {received}"
         assert received[0]["raw_text"] == "Receptor regression capture"
         assert received[0]["source"] == "regression-test"
         log = (store / "debug.log").read_text()
-        assert "FLUSH-COMPLETE sent=1" in log, "Capture did not finish syncing"
-        assert "Notification:" not in log, "Successful capture posted a notification"
-        print("PASS: capture reached the local service exactly once without a notification")
+        if invalid_receipt:
+            assert "FLUSH-COMPLETE sent=1" not in log, "Invalid receipt marked capture sent"
+            assert "code=200 status=failed" in log, "Unconfirmed capture did not stay retryable"
+            print("PASS: HTTP 200 without a receipt leaves the real app's thought retryable")
+        else:
+            assert "FLUSH-COMPLETE sent=1" in log, "Capture did not finish syncing"
+            assert "Notification:" not in log, "Successful capture posted a notification"
+            print("PASS: matching capture receipt finishes sync without a notification")
     except BaseException:
         print("Received:", received, flush=True)
         log = store / "debug.log"
