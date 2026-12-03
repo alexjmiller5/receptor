@@ -21,6 +21,7 @@ jobs:
       - run: uv run ruff check src tests
       - run: uv run ruff format --check src tests
       - run: python3 -B scripts/ota_install_test.py
+      - run: python3 -B scripts/build_number_test.py
       - run: python3 scripts/test-ci-simulator.py
       - name: Select an installed iPhone simulator
         shell: bash

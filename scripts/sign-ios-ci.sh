@@ -1,6 +1,10 @@
 #!/usr/bin/env bash
 # CI-only, ephemeral signing material. Only an encrypted IPA leaves the runner.
 set -euo pipefail
+if [[ ! ${BUILD_NUMBER:-} =~ ^[1-9][0-9]*$ ]]; then
+  echo "BUILD_NUMBER must be a positive integer" >&2
+  exit 1
+fi
 umask 077
 scratch=$(mktemp -d)
 keychain="$scratch/signing.keychain-db"
@@ -46,7 +50,8 @@ for profile in IOS_APP_PROFILE IOS_SHARE_PROFILE IOS_SEND_PROFILE IOS_PREFILLED_
 done
 xcodebuild -project Receptor.xcodeproj -scheme Receptor -destination 'generic/platform=iOS' \
   -configuration Release -derivedDataPath "$scratch/DerivedData" \
-  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' DEVELOPMENT_TEAM="$team" build > "$scratch/build.log" 2>&1 \
+  CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY='Apple Distribution' DEVELOPMENT_TEAM="$team" \
+  CURRENT_PROJECT_VERSION="$BUILD_NUMBER" build > "$scratch/build.log" 2>&1 \
   || { tail -100 "$scratch/build.log"; exit 1; }
 mkdir -p build/Payload
 ditto "$scratch/DerivedData/Build/Products/Release-iphoneos/Receptor.app" build/Payload/Receptor.app

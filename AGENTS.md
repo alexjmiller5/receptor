@@ -102,8 +102,9 @@ macOS releases use `release-macos.yml`: push an approved version tag, then verif
 signing, notarization, the GitHub release and the cask update.
 
 iOS releases use manual `release-ios.yml` dispatch with an ephemeral age public
-key as `artifact_recipient`. CI reads the shared Apple Signing credentials using
-the project's own CI service account, signs the app and all three extensions in
+key as `artifact_recipient`. The workflow stamps the app and all three extensions
+with its GitHub Actions run number through `BUILD_NUMBER`. CI reads the shared
+Apple Signing credentials using the project's own CI service account, signs the app and all three extensions in
 a temporary keychain, and uploads only an encrypted IPA with one-day retention.
 Download and decrypt locally, verify all bundle signatures and embedded profiles,
 then install the existing artifact through the paired host or `just ota`.
@@ -226,7 +227,7 @@ ReceptorTests/                 # unit tests (just test)
 ReceptorUITests/               # drives the real share sheet in Safari on a simulator
 scripts/asc-adhoc-profiles.py  # register App IDs + mint the Ad Hoc profiles
 scripts/sim-share-test.sh      # just sim-share: fake backend + UI test + frame capture
-scripts/ota-install.sh         # just ota: tailnet install page
+scripts/ota-install.py         # just ota: tailnet install page
 ```
 
 ## Critical Rules
