@@ -190,9 +190,18 @@ def cleanup_once(policy, journal, refresh, verify, remove, *, preview=False, now
             try:
                 proof = verify(capture_id)
             except HTTPError as error:
-                if error.code != 403:
+                if error.code == 404:
+                    try:
+                        missing_capture = json.loads(error.read(1024)) == {
+                            "error": "capture not found"
+                        }
+                    except ValueError:
+                        missing_capture = False
+                    if not missing_capture:
+                        raise
+                elif error.code != 403:
                     raise
-                # Legacy captures have no device binding until verified filing.
+                # Unbound legacy captures have no device-readable receipt.
                 # An inaccessible receipt retains the source without reading it.
                 result["held"] += 1
                 continue

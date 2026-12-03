@@ -1,6 +1,7 @@
 """Verified filing and exact-source safety at the cleanup mutation boundary."""
 
 import hashlib
+import io
 import json
 import shutil
 import subprocess
@@ -191,15 +192,27 @@ def test_lost_delete_response_is_uncertain_and_never_replayed(tmp_path):
     assert calls == ["note-1"]
 
 
-@pytest.mark.parametrize("status", [401, 403, 500])
-def test_unavailable_receipts_never_read_sources_and_only_unbound_ones_are_held(tmp_path, status):
+@pytest.mark.parametrize(
+    ("status", "body", "held"),
+    [
+        (401, b"", 0),
+        (403, b"", 1),
+        (404, b'{"error":"capture not found"}', 1),
+        (404, b'{"error":"route not found"}', 0),
+        (404, b"<html>missing</html>", 0),
+        (500, b"", 0),
+    ],
+)
+def test_unavailable_receipts_never_read_sources_and_only_unbound_ones_are_held(
+    tmp_path, status, body, held
+):
     from urllib.error import HTTPError
 
     with main.Journal(tmp_path) as journal:
         accepted(journal)
 
         def unavailable(_):
-            raise HTTPError("https://capture.invalid", status, "Unavailable", {}, None)
+            raise HTTPError("https://capture.invalid", status, "Unavailable", {}, io.BytesIO(body))
 
         result = main.cleanup_once(
             policy(cleanup_enabled=True),
@@ -210,8 +223,8 @@ def test_unavailable_receipts_never_read_sources_and_only_unbound_ones_are_held(
             now=NOW,
         )
     assert result["deleted"] == 0
-    assert result["held"] == (1 if status == 403 else 0)
-    assert result["failed"] == (0 if status == 403 else 1)
+    assert result["held"] == held
+    assert result["failed"] == 1 - held
 
 
 def test_old_revision_receipt_cannot_delete_new_current_revision(tmp_path):
