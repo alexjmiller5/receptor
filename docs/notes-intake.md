@@ -139,6 +139,12 @@ notes-intake finalize <capture-uuid> --actor '<operator-session-id>' \
   --item 'tasks/<stable-row-id>' --item 'bookmarks/<stable-row-id>'
 ```
 
+Use the current installation's state directory and the enrolled native login
+context. Run `notes-intake receipt <capture-uuid> --filing` before retrying an
+uncertain finalization. Omit `--filing` to check the capture device's own
+read-only receipt. Both commands use their respective enrolled endpoints and
+report HTTP status without printing the bearer or error response body.
+
 Include only the actual filed references. The serialized service independently
 checks the live source task/execution and original full text, source identity and
 live target IDs before storing an immutable receipt. The operator attests that
@@ -147,9 +153,10 @@ from task status. Existing captures without device ownership metadata require
 an explicit verified `--source-client <client-id>` binding. Do not infer that
 binding from a mutable device label.
 
-Before that binding exists, a legacy capture's receipt request is forbidden.
-The client counts it as held without reading its source; authentication and
-server failures still count as errors. A held source never qualifies for deletion.
+Soma returns the exact `capture not found` response for captures unavailable to
+that device, including unbound legacy captures. Cleanup holds those sources
+without reading them. HTTP authorization and transport failures count as errors
+and retain the source.
 
 The service's workspace credential must permit the exact source and target
 reads, including the standard identity/revision/tombstone columns. Missing grants

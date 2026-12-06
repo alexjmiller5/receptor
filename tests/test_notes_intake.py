@@ -513,3 +513,25 @@ def test_stdin_enrollment_rejects_invalid_input_before_native_write(monkeypatch,
     with pytest.raises(ValueError):
         main.enroll(config, stdin=True)
     assert config == policy()
+
+
+def test_receipt_cli_reads_from_enrolled_endpoint_without_a_write(monkeypatch, tmp_path, capsys):
+    from notes_intake import main
+
+    capture = "06b41476-14a7-42df-a297-23e9a0313c6f"
+    url = "https://capture.invalid/v1/intake/inbox"
+    (tmp_path / "config.json").write_text(json.dumps({"operator_url": url}))
+    monkeypatch.setattr(
+        "sys.argv", ["notes-intake", "--state-dir", str(tmp_path), "receipt", capture, "--filing"]
+    )
+
+    def read(endpoint, credential, payload):
+        assert endpoint == url
+        assert credential == "filing-operator"
+        assert payload == {"action": "filing_receipt", "capture_id": capture}
+        return {"capture_id": capture, "state": "captured"}
+
+    monkeypatch.setattr(main, "token", lambda account: account)
+    monkeypatch.setattr(main, "upload", read)
+    assert main.cli() == 0
+    assert json.loads(capsys.readouterr().out) == {"capture_id": capture, "state": "captured"}

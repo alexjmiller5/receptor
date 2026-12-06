@@ -199,10 +199,9 @@ def cleanup_once(policy, journal, refresh, verify, remove, *, preview=False, now
                         missing_capture = False
                     if not missing_capture:
                         raise
-                elif error.code != 403:
+                else:
                     raise
-                # Unbound legacy captures have no device-readable receipt.
-                # An inaccessible receipt retains the source without reading it.
+                # Soma hides another device's capture behind this exact 404.
                 result["held"] += 1
                 continue
             payload = json.loads(row["payload"])
@@ -273,7 +272,7 @@ def cleanup_once(policy, journal, refresh, verify, remove, *, preview=False, now
                     "UPDATE cleanup SET state=? WHERE capture_id=?", (state, capture_id)
                 )
         except Exception as error:  # noqa: BLE001 - retain source across adapter failures.
-            print(f"cleanup held: {type(error).__name__}", file=sys.stderr)
+            print(f"cleanup failed: {error_kind(error)}; source retained", file=sys.stderr)
             result["failed"] += 1
     return result
 
@@ -309,6 +308,10 @@ def valid_url(url):
     if parts.query or parts.fragment:
         raise ValueError("Capture URL must not contain a query or fragment")
     return url
+
+
+def error_kind(error):
+    return f"HTTP {error.code}" if isinstance(error, HTTPError) else type(error).__name__
 
 
 def upload(url, token, payload):
@@ -511,6 +514,9 @@ def cli():
         "--source-client", help="Explicit verified device binding for older captures"
     )
     finalization.add_argument("--url", help="Override the configured operator service URL")
+    receipt = commands.add_parser("receipt", help="Read an exact capture or filing receipt")
+    receipt.add_argument("capture_id")
+    receipt.add_argument("--filing", action="store_true", help="Use the filing-only enrollment")
     cleanup_config = commands.add_parser(
         "cleanup-configure", help="Enable or pause verified source cleanup"
     )
@@ -558,6 +564,21 @@ def cli():
             enroll(config, args.capture_url, operator=True, stdin=args.json_stdin)
             save_config(path, config)
             print("Filing-only operator enrolled")
+        elif args.command == "receipt":
+            if str(uuid.UUID(args.capture_id)) != args.capture_id:
+                raise ValueError("Expected canonical capture UUID")
+            endpoint = config["operator_url" if args.filing else "capture_url"]
+            result = upload(
+                endpoint,
+                token("filing-operator" if args.filing else "capture"),
+                {
+                    "action": "filing_receipt" if args.filing else "receipt",
+                    "capture_id": args.capture_id,
+                },
+            )
+            if result.get("capture_id") != args.capture_id:
+                raise ValueError("Service did not confirm exact receipt identity")
+            print(encode(result))
         elif args.command == "finalize":
             items = []
             for value in args.item:
@@ -661,6 +682,8 @@ def cli():
                     preview=True,
                 )
             print(encode(result))
+            if result["failed"] or result["uncertain"]:
+                return 1
         else:
             snapshot = native("read", config)
             if args.command == "preview":
@@ -716,5 +739,5 @@ if __name__ == "__main__":
         print(f"Intake failed: {error} Originals retained.", file=sys.stderr)
         sys.exit(1)
     except Exception as error:  # noqa: BLE001 - retain source across adapter failures.
-        print(f"Intake failed: {type(error).__name__}; originals retained", file=sys.stderr)
+        print(f"Intake failed: {error_kind(error)}; originals retained", file=sys.stderr)
         sys.exit(1)

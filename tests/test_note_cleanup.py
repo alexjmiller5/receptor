@@ -196,7 +196,8 @@ def test_lost_delete_response_is_uncertain_and_never_replayed(tmp_path):
     ("status", "body", "held"),
     [
         (401, b"", 0),
-        (403, b"", 1),
+        (403, b"Forbidden", 0),
+        (403, b'{"error":"target verification not permitted"}', 0),
         (404, b'{"error":"capture not found"}', 1),
         (404, b'{"error":"route not found"}', 0),
         (404, b"<html>missing</html>", 0),
