@@ -163,8 +163,19 @@ def run_once(policy, notes, journal, upload, *, now=None, refresh=None):
     return result
 
 
+def queue_target(value):
+    return (
+        isinstance(value, dict)
+        and set(value) == {"table", "id"}
+        and isinstance(value["table"], str)
+        and re.fullmatch(r"[A-Za-z_]\w*", value["table"])
+        and isinstance(value["id"], str)
+        and value["id"].strip()
+    )
+
+
 def cleanup_once(policy, journal, refresh, verify, remove, *, preview=False, now=None):
-    """Only a device-bound filed receipt and a fresh matching source permit mutation."""
+    """Only a device-bound committed queue receipt and matching source permit mutation."""
     result = {"eligible": 0, "deleted": 0, "held": 0, "failed": 0, "uncertain": 0}
     if preview:
         result["candidates"] = []
@@ -205,24 +216,15 @@ def cleanup_once(policy, journal, refresh, verify, remove, *, preview=False, now
                 result["held"] += 1
                 continue
             payload = json.loads(row["payload"])
-            items = proof.get("items")
+            task, execution = proof.get("task"), proof.get("execution")
             if (
-                proof.get("state") != "filed"
+                proof.get("state") != "queued"
                 or proof.get("capture_id") != capture_id
                 or proof.get("source_digest")
                 != hashlib.sha256(payload["raw_text"].encode()).hexdigest()
-                or not isinstance(proof.get("actor"), str)
-                or not proof["actor"].strip()
-                or not isinstance(items, list)
-                or not items
-                or any(
-                    not isinstance(item, dict)
-                    or not isinstance(item.get("table"), str)
-                    or not re.fullmatch(r"[A-Za-z_]\w*", item["table"])
-                    or not isinstance(item.get("id"), str)
-                    or not item["id"].strip()
-                    for item in items
-                )
+                or not queue_target(task)
+                or not queue_target(execution)
+                or task["table"] == execution["table"]
             ):
                 result["held"] += 1
                 continue
@@ -244,7 +246,7 @@ def cleanup_once(policy, journal, refresh, verify, remove, *, preview=False, now
                         "capture_id": capture_id,
                         "note_id": note_id,
                         "title": current["title"],
-                        "items": items,
+                        "items": [task],
                     }
                 )
                 continue
@@ -530,7 +532,7 @@ def cli():
     reconcile.add_argument("--reason", required=True)
     commands.add_parser(
         "cleanup-preview",
-        help="Show currently filed, unchanged cleanup candidates without deletion",
+        help="Show durably queued, unchanged cleanup candidates without deletion",
     )
     commands.add_parser("folders", help="List native folder metadata, without reading note bodies")
     commands.add_parser("status", help="Show policy and capture receipts, without source bodies")
@@ -676,7 +678,7 @@ def cli():
                     lambda capture_id: upload(
                         config["capture_url"],
                         credential,
-                        {"action": "receipt", "capture_id": capture_id},
+                        {"action": "cleanup_receipt", "capture_id": capture_id},
                     ),
                     lambda _: (_ for _ in ()).throw(ValueError("Preview cannot delete")),
                     preview=True,
@@ -711,7 +713,7 @@ def cli():
                             lambda capture_id: upload(
                                 config["capture_url"],
                                 credential,
-                                {"action": "receipt", "capture_id": capture_id},
+                                {"action": "cleanup_receipt", "capture_id": capture_id},
                             ),
                             lambda expected: native(
                                 "delete",

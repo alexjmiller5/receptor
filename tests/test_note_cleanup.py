@@ -1,4 +1,4 @@
-"""Verified filing and exact-source safety at the cleanup mutation boundary."""
+"""Verified dispatch enqueue and exact-source safety at the cleanup mutation boundary."""
 
 import hashlib
 import io
@@ -22,13 +22,13 @@ def accepted(journal, source=None):
 
 def proof(row, **changes):
     return {
-        "state": "filed",
+        "state": "queued",
         "capture_id": row["capture_id"],
-        "actor": "fixture-session",
         "source_digest": hashlib.sha256(
             json.loads(row["payload"])["raw_text"].encode()
         ).hexdigest(),
-        "items": [{"table": "tasks", "id": "filed-task"}],
+        "task": {"table": "tasks", "id": "queued-task"},
+        "execution": {"table": "synapse_executions", "id": "committed-execution"},
         **changes,
     }
 
@@ -59,7 +59,7 @@ def test_cleanup_defaults_off_and_preview_never_mutates(tmp_path):
         assert result["deleted"] == 0
 
 
-def test_matching_filing_and_source_delete_once_with_durable_intent(tmp_path):
+def test_committed_queue_and_source_delete_once_with_durable_intent(tmp_path):
     calls = []
     with main.Journal(tmp_path) as journal:
         row = accepted(journal)
@@ -130,8 +130,10 @@ def test_source_changes_or_protections_prevent_delete(tmp_path, changes):
         {"state": "received"},
         {"capture_id": "other"},
         {"source_digest": "wrong"},
-        {"items": []},
-        {"actor": ""},
+        {"state": "filed"},
+        {"task": None},
+        {"execution": None},
+        {"execution": {"table": "tasks", "id": "queued-task"}},
     ],
 )
 def test_incomplete_or_mismatched_proof_prevents_source_access(tmp_path, changes):
@@ -460,3 +462,40 @@ def test_scheduled_pass_reports_cleanup_transport_failure_without_deleting(tmp_p
     assert main.cli() == 1
     with main.Journal(tmp_path) as journal:
         assert journal.rows()[0]["status"] == "accepted"
+
+
+def test_same_scheduled_pass_captures_and_cleans_queued_source(monkeypatch, tmp_path, capsys):
+    config = policy(cleanup_enabled=True)
+    config["capture_url"] = "https://capture.invalid/v1/intake/inbox"
+    main.save_config(tmp_path / "config.json", config)
+    monkeypatch.setattr("sys.argv", ["notes-intake", "--state-dir", str(tmp_path), "once"])
+    monkeypatch.setattr(main, "token", lambda: "fixture-device")
+    monkeypatch.setattr(main, "eligible", lambda *_: True)
+    actions = []
+    receipts = {}
+
+    def exchange(url, credential, payload):
+        assert url == config["capture_url"]
+        assert credential == "fixture-device"
+        capture = payload["capture_id"]
+        action = payload.get("action", "submit")
+        actions.append(action)
+        if action == "submit":
+            receipts[capture] = proof({"capture_id": capture, "payload": json.dumps(payload)})
+            return {"status": "accepted", "capture_id": capture}
+        assert action == "cleanup_receipt"
+        return receipts[capture]
+
+    def native(action, config):
+        if action == "read":
+            return {"notes": [note()], "held": 0}
+        assert action == "delete"
+        actions.append(action)
+        return {"state": "deleted", "note_id": note()["id"]}
+
+    monkeypatch.setattr(main, "upload", exchange)
+    monkeypatch.setattr(main, "native", native)
+    assert main.cli() == 0
+    result = json.loads(capsys.readouterr().out)
+    assert actions == ["submit", "cleanup_receipt", "delete"]
+    assert result["accepted"] == result["cleanup"]["deleted"] == 1

@@ -2,7 +2,7 @@
 
 The installed `notes-intake` client captures ordinary notes from one selected
 inbox through its enrolled capture service into a task and agent dispatch flow. Source cleanup is
-off by default and requires explicit verified filing. Enable it on one Mac only when devices mirror the
+off by default and requires verified durable capture and dispatch enqueue. Enable it on one Mac only when devices mirror the
 same iCloud Notes account; each installation owns its own journal.
 
 ## Install
@@ -80,7 +80,7 @@ it: removing it forgets local deduplication and can recapture old notes. Logs
 contain counts and failure classes only. An accepted receipt identifies the exact capture ID; check its durable execution/task outcome separately
 when verifying rollout. Failures preserve the request for a later scheduled
 retry. A lost response uses the same UUID, so the server journal deduplicates it.
-## Verified filing and optional source cleanup
+## Verified filing
 
 An SSH or background caller cannot assume it can unlock the login Keychain.
 When a filing operator is already enrolled in a native user context, execute the
@@ -110,7 +110,7 @@ Saved-target existence verification uses a bounded identity query for only `id`
 and `deleted_at`, with an explicit null deletion status required. It does not
 need target revision timestamps or content. Original task/execution verification
 still checks the complete captured source using its existing grants. Missing or
-malformed target status never qualifies a source for cleanup.
+malformed target status prevents filing verification.
 
 HTTP acceptance and agent startup do not prove a note was filed. A separate,
 trusted filing operator must verify the extraction and saved task/data references,
@@ -164,15 +164,21 @@ or source text retained only as a remote file reference fail closed. They requir
 a verified narrow grant/readback solution before that capture can qualify;
 never fall back to broader credentials or guessed source equality.
 
+## Optional source cleanup
+
 On the intake installation, first run:
 
 ```sh
 notes-intake cleanup-preview
 ```
 
-This reads only device-bound receipts for accepted revisions. A filed receipt
-must match the local UUID and complete payload digest. Only the latest revision
-is considered. The current native note must still be unchanged, quiet, in the
+This reads the device-bound Soma queue receipt for each accepted revision.
+Soma must confirm the exact capture UUID and full source digest, with
+committed task and execution references and dispatch enqueued. Generic
+acceptance, legacy in-flight acknowledgments, and archive-only captures
+do not qualify. A task still Requested qualifies after enqueue is verified.
+Cleanup can occur in the same scheduled pass, independently of agent
+startup, filing, or task completion. Only the latest revision is considered. The current native note must still be unchanged, quiet, in the
 selected inbox, unprotected, unlocked, unshared, attachment-free and readable.
 The preview lists current candidates and never deletes them.
 
@@ -186,7 +192,7 @@ The scheduled `once` pass then performs the same checks and makes another exact
 fresh-snapshot comparison in Notes immediately before deletion. Source deletion
 is not an atomic compare-and-delete API: app/user changes can race native calls,
 so do not activate until the real native path has been verified for the intended
-workflow. The original snapshot and immutable filing receipt remain durable.
+workflow. The original snapshot and queue receipt remain durable in the local journal.
 Reconfiguring the inbox automatically pauses cleanup. `cleanup-configure`
 without `--enable` pauses cleanup alone; intake can continue.
 

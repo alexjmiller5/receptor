@@ -27,7 +27,7 @@ view: iOS presents it as a full-height sheet covering the source page.
 `src/notes_intake` owns the standard-library native `notes-intake` client and
 `nix/notes-intake.nix` exports `darwinModules.notes-intake`, configured through
 `services.receptor-notes-intake`. Its own revision journal, excluded IDs, #keep,
-quiet period, full source snapshots and explicit filing/normal cleanup safeguards
+quiet period, full source snapshots and device-bound dispatch-queue proof for optional cleanup
 remain local. The stable `synapse-notes-intake` storage and Keychain identifiers
 are persistent protocol identifiers, not credentials supplied by another app.
 Each capture/filing caller independently enrolls with the chosen service.
