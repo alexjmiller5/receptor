@@ -832,7 +832,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.alexmiller.receptor.send;
 				PRODUCT_NAME = ReceptorSend;
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Receptor Send Ad Hoc";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Receptor Send Ad Hoc renew-20261204";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -918,7 +918,7 @@
 				"LD_RUNPATH_SEARCH_PATHS[sdk=macosx*]" = "$(inherited) @executable_path/../Frameworks";
 				PRODUCT_BUNDLE_IDENTIFIER = com.alexmiller.receptor;
 				PRODUCT_NAME = Receptor;
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Receptor Ad Hoc";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Receptor Ad Hoc renew-20261204";
 				SDKROOT = auto;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator macosx";
 				SUPPORTS_MACCATALYST = NO;
@@ -986,7 +986,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.alexmiller.receptor.share;
 				PRODUCT_NAME = ReceptorShare;
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Receptor Share Ad Hoc";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Receptor Share Ad Hoc renew-20261204";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";
@@ -1006,7 +1006,7 @@
 				);
 				PRODUCT_BUNDLE_IDENTIFIER = com.alexmiller.receptor.prefilled;
 				PRODUCT_NAME = ReceptorPrefilled;
-				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Receptor Prefilled Ad Hoc";
+				"PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]" = "Receptor Prefilled Ad Hoc renew-20261204";
 				SDKROOT = iphoneos;
 				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
 				TARGETED_DEVICE_FAMILY = "1,2";

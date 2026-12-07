@@ -7,7 +7,7 @@
   "targets": [
     {
       "bundle_id": "com.alexmiller.receptor",
-      "current_profile_name": "Receptor Ad Hoc",
+      "current_profile_name": "Receptor Ad Hoc renew-20261204",
       "destination_field": "IOS_APP_PROFILE",
       "app_groups": [
         "group.com.alexmiller.receptor"
@@ -15,7 +15,7 @@
     },
     {
       "bundle_id": "com.alexmiller.receptor.share",
-      "current_profile_name": "Receptor Share Ad Hoc",
+      "current_profile_name": "Receptor Share Ad Hoc renew-20261204",
       "destination_field": "IOS_SHARE_PROFILE",
       "app_groups": [
         "group.com.alexmiller.receptor"
@@ -23,7 +23,7 @@
     },
     {
       "bundle_id": "com.alexmiller.receptor.send",
-      "current_profile_name": "Receptor Send Ad Hoc",
+      "current_profile_name": "Receptor Send Ad Hoc renew-20261204",
       "destination_field": "IOS_SEND_PROFILE",
       "app_groups": [
         "group.com.alexmiller.receptor"
@@ -31,7 +31,7 @@
     },
     {
       "bundle_id": "com.alexmiller.receptor.prefilled",
-      "current_profile_name": "Receptor Prefilled Ad Hoc",
+      "current_profile_name": "Receptor Prefilled Ad Hoc renew-20261204",
       "destination_field": "IOS_PREFILLED_PROFILE",
       "app_groups": [
         "group.com.alexmiller.receptor"

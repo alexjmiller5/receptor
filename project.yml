@@ -53,7 +53,7 @@ targets:
           # Ad Hoc profile per target - `just deploy` only flips CODE_SIGN_STYLE
           # to Manual; the names live here because one CLI override cannot
           # name three profiles.
-          "PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]": Receptor Ad Hoc
+          "PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]": Receptor Ad Hoc renew-20261204
     info:
       path: Receptor/Info.plist
       properties:
@@ -92,7 +92,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
       configs:
         Release:
-          "PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]": Receptor Share Ad Hoc
+          "PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]": Receptor Share Ad Hoc renew-20261204
     info:
       path: ReceptorShare/Info.plist
       properties:
@@ -121,7 +121,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
       configs:
         Release:
-          "PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]": Receptor Send Ad Hoc
+          "PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]": Receptor Send Ad Hoc renew-20261204
     info:
       path: ReceptorSend/Info.plist
       properties:
@@ -150,7 +150,7 @@ targets:
         TARGETED_DEVICE_FAMILY: "1,2"
       configs:
         Release:
-          "PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]": Receptor Prefilled Ad Hoc
+          "PROVISIONING_PROFILE_SPECIFIER[sdk=iphoneos*]": Receptor Prefilled Ad Hoc renew-20261204
     info:
       path: ReceptorPrefilled/Info.plist
       properties:

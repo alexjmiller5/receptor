@@ -9,8 +9,8 @@ set shell := ["bash", "-cu"]
 app := "Receptor"
 team_id := "467A4PRB8F"
 # Ad Hoc profile NAMES are per target in project.yml (Release config); this is
-# the 1Password item holding all four .mobileprovision files (Apple Signing vault).
-profiles_item := env_var_or_default("IOS_PROFILES_ITEM", "op://xxbixvqoaicfykrbte6oh57ahq/7qslvdkwugfvktwni4dmoigclq")
+# the Receptor ENV item holding all four .mobileprovision files.
+profiles_item := env_var_or_default("IOS_PROFILES_ITEM", "op://qfl7yq26ihi7i3gf4rage4nnnq/c2u2fdosuxp233yghn7qr47fzy")
 
 default:
     @just --list
@@ -88,14 +88,12 @@ ota:
 ota-retain signing_expiry ipa="build/Receptor.ipa":
     ota-install --retain-until {{quote(signing_expiry)}} {{quote(ipa)}}
 
-# Pull signing material from the 1P `Apple Signing` vault into the login
-# keychain + profile dirs. 1P is the only durable home for certs — the local
-# keychain is a disposable cache; run signing-cleanup when done building.
-# Runs against desktop-authed op (the vault is not visible to agent SAs).
+# Install the shared distribution identity and Receptor profiles into the login
+# keychain and profile directories. Run signing-cleanup when done building.
+# Requires a user-authenticated 1Password session.
 signing-setup:
     #!/usr/bin/env bash
-    # IDs, not names (Apple Signing vault / Apple Distribution Cert + the profiles item)
-    # - rename-proof; see the IDs-over-names rule in global AGENTS.md.
+    # Stable IDs for the shared distribution certificate and Receptor ENV.
     set -euo pipefail
     tmp=$(mktemp -d)
     trap 'rm -rf "$tmp"' EXIT
@@ -106,7 +104,7 @@ signing-setup:
     rm "$tmp/dist.p12"
     mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles" \
              "$HOME/Library/MobileDevice/Provisioning Profiles"
-    for field in app_mobileprovision_base64 share_mobileprovision_base64 send_mobileprovision_base64 prefilled_mobileprovision_base64; do
+    for field in IOS_APP_PROFILE IOS_SHARE_PROFILE IOS_SEND_PROFILE IOS_PREFILLED_PROFILE; do
       op read "{{profiles_item}}/$field" | base64 -d > "$tmp/profile.mobileprovision"
       uuid=$(security cms -D -i "$tmp/profile.mobileprovision" | plutil -extract UUID raw -o - -)
       cp "$tmp/profile.mobileprovision" "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$uuid.mobileprovision"

@@ -104,9 +104,10 @@ signing, notarization, the GitHub release and the cask update.
 
 iOS releases use manual `release-ios.yml` dispatch with an ephemeral age public
 key as `artifact_recipient`. The workflow stamps the app and all three extensions
-with its GitHub Actions run number through `BUILD_NUMBER`. CI reads the shared
-Apple Signing credentials using the project's own CI service account, signs the app and all three extensions in
-a temporary keychain, and uploads only an encrypted IPA with one-day retention.
+with its GitHub Actions run number through `BUILD_NUMBER`. The project's CI
+service account reads the distribution identity from Apple Signing and the four
+profiles from Receptor ENV. CI signs in a temporary keychain and uploads only an
+encrypted IPA with one-day retention.
 Download and decrypt locally, verify all bundle signatures and embedded profiles,
 then install the existing artifact through the paired host or `just ota`.
 Never upload an unencrypted IPA or signing material as a CI artifact. Delete the
@@ -115,9 +116,9 @@ with a stated reason; normal development uses simulator builds.
 
 The app and `.share`, `.send`, `.prefilled` App IDs each carry
 `group.com.alexmiller.receptor`. Each target has a separate Ad Hoc profile in
-`project.yml`. Profiles live in the shared Apple Signing vault item referenced by
-the justfile. When registering a target, assign its App Group in the developer
-portal before minting a profile with `scripts/asc-adhoc-profiles.py`.
+`project.yml`. Profiles live in Receptor ENV. Use the central signing helper with
+`scripts/ios-signing-targets.json` to plan and verify explicit profile renewal.
+Assign the App Group in the developer portal before minting a new target's profile.
 
 ## Connection (no developer credentials in the app)
 

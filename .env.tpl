@@ -10,13 +10,13 @@ ASC_KEY_ID=op://Apple Signing/App Store Connect API Key/key_id
 ASC_ISSUER_ID=op://Apple Signing/App Store Connect API Key/issuer_id
 TAP_PUSH_TOKEN=op://Apple Signing/Homebrew Tap Push Token/token
 
-# iOS Ad Hoc signing uses the same approved Apple Signing vault.
+# iOS Ad Hoc profiles are project-owned. The distribution identity is shared.
 IOS_CERTIFICATE_P12_BASE64=op://Apple Signing/Apple Distribution Cert/p12_base64
 IOS_CERTIFICATE_PASSWORD=op://Apple Signing/Apple Distribution Cert/password
-IOS_APP_PROFILE=op://Apple Signing/Receptor Ad Hoc Profiles/app_mobileprovision_base64
-IOS_SHARE_PROFILE=op://Apple Signing/Receptor Ad Hoc Profiles/share_mobileprovision_base64
-IOS_SEND_PROFILE=op://Apple Signing/Receptor Ad Hoc Profiles/send_mobileprovision_base64
-IOS_PREFILLED_PROFILE=op://Apple Signing/Receptor Ad Hoc Profiles/prefilled_mobileprovision_base64
+IOS_APP_PROFILE=op://Receptor/Receptor ENV/IOS_APP_PROFILE
+IOS_SHARE_PROFILE=op://Receptor/Receptor ENV/IOS_SHARE_PROFILE
+IOS_SEND_PROFILE=op://Receptor/Receptor ENV/IOS_SEND_PROFILE
+IOS_PREFILLED_PROFILE=op://Receptor/Receptor ENV/IOS_PREFILLED_PROFILE
 
 # Bootstrap ownership marker; runtime credentials belong to enrolled devices.
 PLACEHOLDER=op://Receptor/Receptor ENV/PLACEHOLDER
