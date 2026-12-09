@@ -80,6 +80,16 @@ it: removing it forgets local deduplication and can recapture old notes. Logs
 contain counts and failure classes only. An accepted receipt identifies the exact capture ID; check its durable execution/task outcome separately
 when verifying rollout. Failures preserve the request for a later scheduled
 retry. A lost response uses the same UUID, so the server journal deduplicates it.
+
+Set `services.receptor-notes-intake.healthcheckUrlCommand` to the argv of a
+secure supplier for this job's own private HTTPS heartbeat URL. Keep the URL
+out of argv and the Nix store. Only the scheduled job receives the supplier
+from the module. The heartbeat sends an empty POST after an enabled pass
+finishes without native read errors, capture errors, or cleanup errors or
+uncertainty. A clear scan with no eligible changes counts as a successful
+pass. Both the supplier and the request are bounded. A heartbeat failure logs
+only the error class or HTTP status and leaves the intake outcome intact.
+
 ## Verified filing
 
 An SSH or background caller cannot assume it can unlock the login Keychain.

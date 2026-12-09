@@ -443,6 +443,7 @@ def test_native_reader_excludes_before_body_and_holds_races_and_attachments():
       make('locked', {locked:true}), make('shared', {shared:true}),
       make('attached', {attachments:['att']}), make('kept-body', {text:'Draft\n#KEEP\nPrivate'}),
       make('racing', {race:true}), make('good')];
+    notes.push({...make('read-error'), body: () => { throw Error('native read failed'); }});
     const collection = () => notes;
     collection.id = () => notes.map(n=>n.id());
     const folder = {id:()=> 'inbox-1', shared:()=>false, notes:collection};
@@ -460,9 +461,10 @@ def test_native_reader_excludes_before_body_and_holds_races_and_attachments():
         [runtime, "-e", harness, str(script)], capture_output=True, text=True, check=True
     )
     data = json.loads(result.stdout)
-    assert data["bodyReads"] == ["kept-body", "racing", "good"]
+    assert data["bodyReads"] == ["kept-body", "racing", "good", "read-error"]
     assert [n["id"] for n in data["result"]["notes"]] == ["good"]
-    assert data["result"]["held"] == 7
+    assert data["result"]["held"] == 8
+    assert data["result"]["read_failed"] == 1
 
 
 def test_stdin_enrollment_keeps_policy_and_uses_native_storage_without_secret_argv(monkeypatch):
@@ -535,3 +537,109 @@ def test_receipt_cli_reads_from_enrolled_endpoint_without_a_write(monkeypatch, t
     monkeypatch.setattr(main, "upload", read)
     assert main.cli() == 0
     assert json.loads(capsys.readouterr().out) == {"capture_id": capture, "state": "captured"}
+
+
+@pytest.mark.parametrize(
+    ("case", "expected_exit", "expected_pings"),
+    [
+        ("empty", 0, 1),
+        ("protected", 0, 1),
+        ("accepted", 0, 1),
+        ("unconfigured", 0, 0),
+        ("disabled", 0, 0),
+        ("preview", 0, 0),
+        ("read_failed", 1, 0),
+        ("refresh_failed", 1, 0),
+        ("capture_failed", 1, 0),
+        ("cleanup_failed", 1, 0),
+        ("cleanup_uncertain", 1, 0),
+        ("heartbeat_failed", 0, 1),
+    ],
+)
+def test_scheduled_notes_heartbeat_reports_only_clean_passes(
+    tmp_path, monkeypatch, capsys, case, expected_exit, expected_pings
+):
+    import urllib.request
+
+    from notes_intake import main
+
+    ping_url = "https://hc-ping.example.invalid/fixture-secret"
+    command = [sys.executable, "-c", f"print({ping_url!r})"]
+    main.save_config(
+        tmp_path / "config.json",
+        policy(
+            enabled=case != "disabled",
+            capture_url="https://capture.example.invalid",
+            cleanup_enabled=case.startswith("cleanup_"),
+        ),
+    )
+    monkeypatch.setenv("NOTES_INTAKE_TOKEN", "fixture-only-capture-token")
+    if case == "unconfigured":
+        monkeypatch.delenv("NOTES_INTAKE_HEALTHCHECK_URL_COMMAND", raising=False)
+    else:
+        monkeypatch.setenv("NOTES_INTAKE_HEALTHCHECK_URL_COMMAND", json.dumps(command))
+    mode = "preview" if case == "preview" else "once"
+    monkeypatch.setattr(sys, "argv", ["notes-intake", "--state-dir", str(tmp_path), mode])
+    pings = []
+
+    def fake_native(action, cfg):
+        assert action == "read"
+        tracking_note = case in {"accepted", "refresh_failed", "capture_failed"}
+        if case == "refresh_failed" and cfg.get("note_id"):
+            return {"notes": [], "held": 1, "read_failed": 1}
+        return {
+            "notes": [note()] if tracking_note else [],
+            "held": int(case == "protected"),
+            "read_failed": int(case == "read_failed"),
+        }
+
+    class Ping:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            pass
+
+    class Opener:
+        def open(self, request, *, timeout):
+            assert timeout == 5
+            assert request.full_url == ping_url
+            assert request.get_method() == "POST"
+            assert request.get_header("Authorization") is None
+            assert request.data is None
+            pings.append(request.full_url)
+            if case == "heartbeat_failed":
+                raise TimeoutError(ping_url)
+            return Ping()
+
+    def opener(handler):
+        assert handler.redirect_request(None, None, None, None, None, None) is None
+        return Opener()
+
+    monkeypatch.setattr(main, "native", fake_native)
+    monkeypatch.setattr(
+        main,
+        "upload",
+        lambda url, token, data: {
+            "status": "wrong" if case == "capture_failed" else "accepted",
+            "capture_id": data["capture_id"],
+        },
+    )
+    monkeypatch.setattr(
+        main,
+        "cleanup_once",
+        lambda *args: {
+            "failed": int(case == "cleanup_failed"),
+            "uncertain": int(case == "cleanup_uncertain"),
+        },
+    )
+    monkeypatch.setattr(urllib.request, "build_opener", opener)
+    assert main.cli() == expected_exit
+    assert len(pings) == expected_pings
+    out, err = capsys.readouterr()
+    if case == "accepted":
+        assert json.loads(out)["accepted"] == 1
+    assert ping_url not in out + err
+    assert "fixture-only-capture-token" not in out + err
+    if case == "heartbeat_failed":
+        assert "Heartbeat ping failed: TimeoutError" in err

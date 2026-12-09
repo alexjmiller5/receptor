@@ -15,7 +15,7 @@ function run(args) {
         if (!policy.note_id) throw Error('Exact note identity required');
         return JSON.stringify({note_id: policy.note_id, present: folder.notes.id().includes(policy.note_id)});
     }
-    const result = {notes: [], held: 0};
+    const result = {notes: [], held: 0, read_failed: 0};
     const excluded = new Set(policy.exclude_ids);
     const titleKept = title => /(^|[^\w#])#keep(?![\w-])/i.test(title);
     let deletionAttempted = false;
@@ -37,6 +37,7 @@ function run(args) {
             const value = {id, folder_id: policy.inbox_id, title: note.name(), plaintext,
                 html: note.body(), created_at: note.creationDate().toISOString(),
                 modified_at: before, locked: false, shared: false, attachments: []};
+            if (typeof value.html !== 'string') throw Error('Note body unavailable');
             // Check membership and every safety flag again after the content read.
             if (note.modificationDate().toISOString() !== before ||
                 note.passwordProtected() !== false || note.shared() !== false ||
@@ -59,6 +60,7 @@ function run(args) {
         } catch (error) {
             if (deletionAttempted) throw error;
             result.held++;
+            result.read_failed++;
         }
     }
     if (args[0] === 'delete') return JSON.stringify({state: 'held', note_id: policy.note_id});

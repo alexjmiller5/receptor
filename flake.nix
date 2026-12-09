@@ -62,13 +62,25 @@
             ${self.packages.${system}.notes-intake}/bin/notes-intake --help
             touch $out
           '';
-          notes-module = let enabled = evaluate {
-            services.receptor-notes-intake = { enable = true; user = "local-user"; };
-          }; in
+          notes-module = let
+            enabled = evaluate {
+              services.receptor-notes-intake = { enable = true; user = "local-user"; };
+            };
+            heartbeatCommand = [ "/path/to/supplier" "notes-heartbeat" ];
+            monitored = evaluate {
+              services.receptor-notes-intake = {
+                enable = true;
+                user = "local-user";
+                healthcheckUrlCommand = heartbeatCommand;
+              };
+            };
+          in
             assert (evaluate { }).launchd.user.agents == { };
             assert enabled.launchd.user.agents.receptor-notes-intake.serviceConfig.StartInterval == 300;
             assert enabled.launchd.user.agents.receptor-notes-intake.serviceConfig.Label == "org.receptor.notes-intake";
             assert enabled.launchd.user.agents.receptor-notes-intake.serviceConfig.EnvironmentVariables.NOTES_INTAKE_STATE_DIR == "/Users/local-user/.local/state/synapse-notes-intake";
+            assert !(enabled.launchd.user.agents.receptor-notes-intake.serviceConfig.EnvironmentVariables ? NOTES_INTAKE_HEALTHCHECK_URL_COMMAND);
+            assert monitored.launchd.user.agents.receptor-notes-intake.serviceConfig.EnvironmentVariables.NOTES_INTAKE_HEALTHCHECK_URL_COMMAND == builtins.toJSON heartbeatCommand;
             pkgs.runCommand "receptor-notes-module-check" { } "touch $out";
           module = assert (evaluate { }).environment.systemPackages == [ ];
             assert (evaluate { programs.receptor.enable = true; }).system.activationScripts.homebrew.text == "";

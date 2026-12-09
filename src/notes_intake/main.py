@@ -316,6 +316,16 @@ def error_kind(error):
     return f"HTTP {error.code}" if isinstance(error, HTTPError) else type(error).__name__
 
 
+def no_redirect_opener():
+    from urllib.request import HTTPRedirectHandler, build_opener
+
+    class NoRedirect(HTTPRedirectHandler):
+        def redirect_request(self, *args):
+            return None
+
+    return build_opener(NoRedirect)
+
+
 def upload(url, token, payload):
     request = Request(
         valid_url(url),
@@ -327,14 +337,23 @@ def upload(url, token, payload):
         },
     )
     # No redirects: a misconfigured endpoint must never forward a bearer elsewhere.
-    from urllib.request import HTTPRedirectHandler, build_opener
-
-    class NoRedirect(HTTPRedirectHandler):
-        def redirect_request(self, *args):
-            return None
-
-    with build_opener(NoRedirect).open(request, timeout=45) as response:
+    with no_redirect_opener().open(request, timeout=45) as response:
         return json.load(response)
+
+
+def ping_heartbeat():
+    command = os.environ.get("NOTES_INTAKE_HEALTHCHECK_URL_COMMAND")
+    if not command:
+        return
+    try:
+        endpoint = subprocess.run(
+            json.loads(command), capture_output=True, text=True, check=True, timeout=5
+        ).stdout.strip()
+        request = Request(valid_url(endpoint), method="POST")
+        with no_redirect_opener().open(request, timeout=5):
+            pass
+    except Exception as error:  # noqa: BLE001 - alert transport does not change the intake outcome.
+        print(f"Heartbeat ping failed: {error_kind(error)}", file=sys.stderr)
 
 
 class CredentialUnavailable(RuntimeError):
@@ -691,12 +710,15 @@ def cli():
             if args.command == "preview":
                 print(encode({"eligible": len(snapshot["notes"]), "held": snapshot["held"]}))
             else:
+                read_failed = snapshot.get("read_failed", 0)
                 credential = token()
                 with Journal(args.state_dir) as journal:
 
                     def refresh(note):
-                        current = native("read", {**config, "note_id": note["id"]})["notes"]
-                        return current[0] if len(current) == 1 else {}
+                        nonlocal read_failed
+                        current = native("read", {**config, "note_id": note["id"]})
+                        read_failed += current.get("read_failed", 0)
+                        return current["notes"][0] if len(current["notes"]) == 1 else {}
 
                     result = run_once(
                         config,
@@ -721,13 +743,17 @@ def cli():
                             ),
                         )
                 result["held"] += snapshot["held"]
+                if read_failed:
+                    result["read_failed"] = read_failed
                 print(encode(result), flush=True)
                 if (
-                    result["failed"]
+                    read_failed
+                    or result["failed"]
                     or result.get("cleanup", {}).get("failed")
                     or result.get("cleanup", {}).get("uncertain")
                 ):
                     return 1
+                ping_heartbeat()
     return 0
 
 

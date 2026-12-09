@@ -8,6 +8,8 @@ let
     NOTES_INTAKE_STATE_DIR = cfg.stateDir;
   } // lib.optionalAttrs (cfg.credentialCommand != []) {
     NOTES_INTAKE_TOKEN_COMMAND = builtins.toJSON cfg.credentialCommand;
+  } // lib.optionalAttrs (cfg.healthcheckUrlCommand != []) {
+    NOTES_INTAKE_HEALTHCHECK_URL_COMMAND = builtins.toJSON cfg.healthcheckUrlCommand;
   };
 in {
   options.services.receptor-notes-intake = {
@@ -35,6 +37,11 @@ in {
       type = lib.types.listOf lib.types.str;
       default = [];
       description = "Optional argv printing this client's credential; empty uses its native Keychain enrollment.";
+    };
+    healthcheckUrlCommand = lib.mkOption {
+      type = lib.types.listOf lib.types.str;
+      default = [];
+      description = "Optional argv returning this job's private heartbeat URL. Keep secrets out of argv and the Nix store.";
     };
   };
   config = lib.mkIf cfg.enable {

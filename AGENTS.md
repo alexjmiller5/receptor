@@ -41,6 +41,11 @@ operations. `uv run pytest` tests native-reader doubles, local HTTP and cleanup
 boundaries; no test reads user Notes. An explicit User-Agent preserves proxied
 HTTP compatibility. No native or synthetic test authorizes cleanup activation.
 
+The launchd module's optional `healthcheckUrlCommand` monitors clean scheduled
+passes. The URL supplier is distinct from capture and filing authentication.
+Native read faults count separately from normal holds. The transport sends an
+empty POST after a clean pass and never logs the URL or note content.
+
 
 ## One repo, two pipelines
 
