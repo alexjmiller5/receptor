@@ -96,8 +96,9 @@ for the thought in its own prompt.
 
 ## Siri
 
-Say "Hey Siri, send a thought to Receptor". Siri asks for the thought, then
-Receptor queues and sends it without opening. No setup beyond installing the app
+Say "Hey Siri, capture a thought in Receptor" or "new thought in Receptor". Siri
+asks for the thought, then Receptor queues and sends it without opening. "Send a
+thought to Receptor" works too, but Siri may ask whether you meant Messages. No setup beyond installing the app
 and opening it once.
 
 ## Develop

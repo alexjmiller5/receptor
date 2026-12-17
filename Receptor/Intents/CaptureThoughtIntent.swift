@@ -85,6 +85,9 @@ struct ReceptorShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: CaptureThoughtIntent(),
             phrases: [
+                // "Send ... to" makes Siri offer Messages too, so lead with verbs it does not own.
+                "Capture a thought in \(.applicationName)",
+                "New thought in \(.applicationName)",
                 "Send a thought to \(.applicationName)",
                 "Recept in \(.applicationName)",
                 "Send to \(.applicationName)",
