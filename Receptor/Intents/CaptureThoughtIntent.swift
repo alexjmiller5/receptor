@@ -85,6 +85,7 @@ struct ReceptorShortcuts: AppShortcutsProvider {
         AppShortcut(
             intent: CaptureThoughtIntent(),
             phrases: [
+                "Send a thought to \(.applicationName)",
                 "Recept in \(.applicationName)",
                 "Send to \(.applicationName)",
                 "\(.applicationName) recept"

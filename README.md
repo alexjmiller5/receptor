@@ -94,6 +94,12 @@ Use the system Shortcuts widget or Shortcut control and select Receptor's
 bundled **Recept** App Shortcut. Leave its thought parameter empty so iOS asks
 for the thought in its own prompt.
 
+## Siri
+
+Say "Hey Siri, send a thought to Receptor". Siri asks for the thought, then
+Receptor queues and sends it without opening. No setup beyond installing the app
+and opening it once.
+
 ## Develop
 
 ```bash
