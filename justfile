@@ -75,14 +75,14 @@ deploy: gen
     if xcrun devicectl device install app --device "$IOS_DEVICE_ID" "build/{{app}}.ipa"; then exit 0; fi
     echo "install failed: the phone is not reachable over the local network"
     echo "ask the owner which they prefer:"
-    echo "  tailnet  just ota   (install link, one tap, any network)"
+    echo "  page     just ota   (install link, one tap, any network)"
     echo "  cable    plug the phone in, then: xcrun devicectl device install app --device $IOS_DEVICE_ID build/{{app}}.ipa"
     exit 1
 
-# Serve build/Receptor.ipa as an install page on this machine's tailnet name
+# Upload build/Receptor.ipa to the shared cloud install page
 # Returns immediately; the shared page lists each app for 48 hours.
 ota:
-    python3 scripts/ota-install.py "build/{{app}}.ipa"
+    "$(command -v ota-install || echo scripts/ota-install.py)" "build/{{app}}.ipa"
 
 # Retain an approved, verified IPA through its verified signing expiry.
 ota-retain signing_expiry ipa="build/Receptor.ipa":

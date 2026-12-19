@@ -80,7 +80,7 @@ The `.xcodeproj` is GENERATED from `project.yml` by XcodeGen (`just gen`) and co
 | `just sim-share "<action>"` | Run a share-sheet action on a simulator against a fake backend; leaves step screenshots and every distinct frame. **Look at them before any phone install that touches a share action** |
 | `just build` | iOS DEBUG build + cable install (7-day signing, readable logs) |
 | `just deploy` | iOS STABLE build into `build/Receptor.ipa` + install over the local network; phone unreachable = ask the owner: `just ota` or cable |
-| `just ota` | Add `build/Receptor.ipa` to the shared tailnet install page at `https://<tailnet name>/install/`; returns immediately, entry expires after 48 hours |
+| `just ota` | Add `build/Receptor.ipa` to the shared cloud install page; returns immediately, entry expires after 48 hours |
 | `just ota-retain <signing-expiry> [ipa]` | Use the installed managed publisher to list an approved and verified IPA through the earliest certificate or provisioning-profile expiry across all four bundles |
 | `just signing-setup` | Pull the Apple Distribution cert + the four Ad Hoc profiles from 1Password into the keychain / profile dirs |
 | `just signing-cleanup` | Remove them again (keychain is only a cache) |
@@ -234,7 +234,7 @@ ReceptorTests/                 # unit tests (just test)
 ReceptorUITests/               # drives the real share sheet in Safari on a simulator
 scripts/asc-adhoc-profiles.py  # register App IDs + mint the Ad Hoc profiles
 scripts/sim-share-test.sh      # just sim-share: fake backend + UI test + frame capture
-scripts/ota-install.py         # just ota: tailnet install page
+scripts/ota-install.py         # just ota: cloud install page client
 ```
 
 ## Critical Rules
