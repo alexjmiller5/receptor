@@ -151,7 +151,7 @@ A device talks to its capture service (Synapse's `synapse-capture` endpoint) wit
 ## Source stamp
 
 Every thought carries an optional `source` (`Thought.source`), sent to Synapse
-as the `source` payload field and logged on the execution's `Source` select.
+as the `source` payload field and kept in the capture service's private receipt.
 Free-form, never parsed by the app; each surface stamps its own label:
 
 | Surface | `source` |
