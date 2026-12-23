@@ -184,7 +184,8 @@ notes-intake cleanup-preview
 
 This reads the device-bound Soma queue receipt for each accepted revision.
 Soma must confirm the exact capture UUID and full source digest, with
-committed task and execution references and dispatch enqueued. Generic
+a committed task reference (and an execution reference, when the policy keeps
+a log) and dispatch enqueued. Generic
 acceptance, legacy in-flight acknowledgments, and archive-only captures
 do not qualify. A task still Requested qualifies after enqueue is verified.
 Cleanup can occur in the same scheduled pass, independently of agent

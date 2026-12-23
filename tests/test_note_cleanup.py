@@ -59,6 +59,23 @@ def test_cleanup_defaults_off_and_preview_never_mutates(tmp_path):
         assert result["deleted"] == 0
 
 
+def test_proof_without_an_execution_log_qualifies(tmp_path):
+    with main.Journal(tmp_path) as journal:
+        row = accepted(journal)
+        task_only = proof(row)
+        del task_only["execution"]
+        result = main.cleanup_once(
+            policy(),
+            journal,
+            lambda _: note(),
+            lambda _: task_only,
+            lambda _: pytest.fail("preview deleted"),
+            preview=True,
+            now=NOW,
+        )
+        assert result["eligible"] == 1
+
+
 def test_committed_queue_and_source_delete_once_with_durable_intent(tmp_path):
     calls = []
     with main.Journal(tmp_path) as journal:

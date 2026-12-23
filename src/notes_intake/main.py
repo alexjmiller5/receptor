@@ -223,8 +223,11 @@ def cleanup_once(policy, journal, refresh, verify, remove, *, preview=False, now
                 or proof.get("source_digest")
                 != hashlib.sha256(payload["raw_text"].encode()).hexdigest()
                 or not queue_target(task)
-                or not queue_target(execution)
-                or task["table"] == execution["table"]
+                # Soma omits execution when the policy keeps no log table.
+                or (
+                    "execution" in proof
+                    and (not queue_target(execution) or task["table"] == execution["table"])
+                )
             ):
                 result["held"] += 1
                 continue
